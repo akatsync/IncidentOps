@@ -1,0 +1,55 @@
+# Test environment: Prometheus + Alertmanager + Mock service + Autopilot
+# Run: docker compose -f docker-compose.test.yml up --build
+# Then: trigger failure with FAIL=1 on mock-service to fire ServiceDown alert
+
+services:
+  mock-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mock
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      FAIL: "0"   # Set to "1" to simulate down (triggers ServiceDown)
+
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    volumes:
+      - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./docker/rules.yml:/etc/prometheus/rules.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    depends_on:
+      - mock-service
+
+  alertmanager:
+    image: prom/alertmanager:v0.26.0
+    volumes:
+      - ./docker/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    ports:
+      - "9093:9093"
+    depends_on:
+      - autopilot
+
+  autopilot:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.autopilot
+    environment:
+      ALERTMANAGER_URL: "http://alertmanager:9093"
+      # SLACK_WEBHOOK_URL: "https://hooks.slack.com/..."  # optional
+    volumes:
+      - ./runbooks:/app/runbooks:ro
+      - ./scripts:/app/scripts:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      - alertmanager

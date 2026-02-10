@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Incident Autopilot · SRE Copilot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="header">
+      <div class="logo">
+        <span class="logo-icon">◉</span>
+        <h1>Incident Autopilot</h1>
+        <span class="badge">SRE Copilot</span>
+      </div>
+      <p class="tagline">Paste an alert, get triage and runbook suggestions in seconds.</p>
+    </header>
+
+    <main class="main">
+      <section class="card intake-card">
+        <h2>New incident</h2>
+        <form id="incident-form" class="form">
+          <label>
+            <span>Title</span>
+            <input type="text" id="title" name="title" placeholder="e.g. API latency P99 &gt; 2s" required />
+          </label>
+          <label>
+            <span>Description / alert body</span>
+            <textarea id="description" name="description" rows="4" placeholder="Paste full alert text, stack trace, or description..."></textarea>
+          </label>
+          <div class="row">
+            <label>
+              <span>Service / component</span>
+              <input type="text" id="service" name="service" placeholder="e.g. payment-api" />
+            </label>
+            <label>
+              <span>Source</span>
+              <input type="text" id="source" name="source" placeholder="PagerDuty, Datadog, manual" />
+            </label>
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn btn-primary" id="submit-btn">
+              <span class="btn-text">Analyze with AI</span>
+              <span class="btn-loading" aria-hidden="true">Analyzing…</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card result-card hidden" id="result-card">
+        <h2>Copilot analysis</h2>
+        <div class="result-content" id="result-content"></div>
+        <div class="result-actions">
+          <button type="button" class="btn btn-secondary" id="copy-status">Copy status draft</button>
+          <button type="button" class="btn btn-secondary" id="new-incident">New incident</button>
+        </div>
+      </section>
+
+      <section class="card incidents-card">
+        <h2>Recent incidents</h2>
+        <div id="incidents-list" class="incidents-list">
+          <p class="muted" id="incidents-empty">No incidents yet. Submit one above.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>AI Incident Autopilot · Set <code>OPENAI_API_KEY</code> for full AI analysis.</p>
+    </footer>
+  </div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

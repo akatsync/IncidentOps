@@ -1,0 +1,22 @@
+groups:
+  - name: test
+    interval: 10s
+    rules:
+      # Fire when mock-service is down (mock_up == 0)
+      - alert: ServiceDown
+        expr: mock_up{job="mock-service"} == 0 or absent(mock_up{job="mock-service"})
+        for: 5s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Mock service is down"
+          description: "ServiceDown triggered for mock-service"
+
+      # Optional: high latency (if we had latency metrics)
+      - alert: HighLatency
+        expr: 1 == 1
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Test HighLatency alert"

@@ -1,0 +1,15 @@
+# Runbooks for Docker test env (mock-service hostname)
+runbooks:
+  - name: ServiceDown
+    description: When mock-service is down - check health then restart
+    match_alertname: ServiceDown
+    actions:
+      - name: health_check
+        kind: http
+        url: "http://mock-service:8080/health"
+        expected_status: 200
+        timeout_seconds: 5
+      - name: restart_script
+        kind: restart
+        script: restart_mock_service.sh
+        timeout_seconds: 30

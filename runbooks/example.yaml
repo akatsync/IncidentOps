@@ -1,0 +1,38 @@
+# Example runbooks for Incident Autopilot
+# Match alerts by alertname or labels; run actions in order.
+# Actions: script (run a file), http (GET check), restart (run restart script), slack (notify).
+
+runbooks:
+  - name: ServiceDown
+    description: When a service is reported down - check health then optionally restart
+    match_alertname: ServiceDown
+    actions:
+      - name: health_check
+        kind: http
+        url: "http://localhost:8080/health"
+        expected_status: 200
+        timeout_seconds: 5
+      - name: restart_service
+        kind: restart
+        script: restart_mock_service.sh
+        timeout_seconds: 30
+
+  - name: HighLatency
+    description: Check API health on high latency alert
+    match_alertname: HighLatency
+    actions:
+      - name: check_endpoint
+        kind: http
+        url: "http://localhost:8080/ready"
+        expected_status: 200
+
+  - name: InstanceDown
+    description: Instance down - run diagnostic script if present
+    match_labels:
+      alertname: InstanceDown
+    actions:
+      - name: diagnostic
+        kind: script
+        path: scripts/diagnostic.sh
+        args: []
+        timeout_seconds: 20
