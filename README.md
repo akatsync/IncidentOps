@@ -1,4 +1,8 @@
-# AI Incident Autopilot (SRE Copilot)
+# IncidentOps
+
+> [!WARNING]
+> This project is currently under development.
+
 
 A **middleware** that turns **Prometheus/Alertmanager** alerts into automatic actions and Slack notifications: receive alerts, find the impacted service, match a runbook, run scripts or HTTP checks (e.g. health, restart), and notify Slack. It also includes a **manual copilot** (paste an incident, get AI triage and runbook suggestions).
 
