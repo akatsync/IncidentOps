@@ -11,7 +11,7 @@ services:
       - "8080:8080"
     environment:
       PORT: "8080"
-      FAIL: "0"   # Set to "1" to simulate down (triggers ServiceDown)
+      FAIL: "${FAIL:-0}"   # FAIL=1 docker compose ... up -d mock-service  to simulate an outage
 
   prometheus:
     image: prom/prometheus:v2.47.0

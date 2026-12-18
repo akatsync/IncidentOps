@@ -1,6 +1,6 @@
 # How the system works internally
 
-This document describes the internal design of the **AI Incident Autopilot** (SRE Copilot): data flow, components, and configuration.
+This document describes the internal design of **IncidentOps**: data flow, components, and configuration.
 
 ## Overview
 
