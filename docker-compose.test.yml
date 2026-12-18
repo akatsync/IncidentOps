@@ -51,5 +51,5 @@ services:
       - ./scripts:/app/scripts:ro
     ports:
       - "8000:8000"
-    depends_on:
-      - alertmanager
+    # No depends_on alertmanager: Alertmanager already depends on autopilot
+    # (it sends webhooks here), and polling simply retries until it is up.
