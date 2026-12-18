@@ -1,46 +1,82 @@
-# AI Incident Autopilot (SRE Copilot)
+# IncidentOps
 
-A **middleware** that turns **Prometheus/Alertmanager** alerts into automatic actions and Slack notifications: receive alerts, find the impacted service, match a runbook, run scripts or HTTP checks (e.g. health, restart), and notify Slack. It also includes a **manual copilot** (paste an incident, get AI triage and runbook suggestions).
+[![CI](https://github.com/akatsync/IncidentOps/actions/workflows/ci.yml/badge.svg)](https://github.com/akatsync/IncidentOps/actions/workflows/ci.yml)
 
-## What it does
+IncidentOps sits between **Prometheus Alertmanager** and your on-call channel. It receives alerts, works out which service is affected, matches a YAML runbook, runs the runbook's checks and remediation scripts, and posts the results to **Slack** and/or **Discord**. It also has a small web UI where you can paste an incident and get an AI-assisted triage draft.
 
-### Autopilot (Alertmanager → actions → Slack)
-
-- **Auto-fetch alerts** – Receives webhooks from Alertmanager, or optionally polls the Alertmanager API.
-- **Find impacted service** – Derives service from alert labels (`job`, `service`, `instance`).
-- **Runbook-based actions** – Matches alerts to runbooks (YAML) and runs in order:
-  - **HTTP check** – GET a health/ready URL; fail if status ≠ expected.
-  - **Script** – Run a script from `scripts/` (env: `ALERT_*`, `ALERT_LABEL_*`).
-  - **Restart** – Run a “restart” script (e.g. restart a service).
-- **Slack & Discord** – Sends firing and resolved notifications to Slack and/or Discord webhooks; optionally per-action results.
-- **Run once per firing** – Actions run only the first time an alert fires (by fingerprint); repeated webhooks do not re-run.
-
-### Manual copilot (UI)
-
-- Paste an incident → AI suggests severity, impact, runbooks, immediate actions, status draft.
-- List incidents and re-run analysis.
-
----
-
-## Quick start (local)
-
-```bash
-cd c:\Users\Neeraj\Documents\new_start
-python -m venv .venv
-.venv\Scripts\activate   # Windows
-pip install -r requirements.txt
-set PYTHONPATH=%CD%      # Windows; or export PYTHONPATH=$(pwd) on Linux/Mac
-uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+```mermaid
+flowchart LR
+    P[Prometheus] -->|alert rules| AM[Alertmanager]
+    AM -->|webhook or 1-min poll| IO[IncidentOps<br/>FastAPI]
+    IO --> M{Runbook match<br/>alertname / labels}
+    M --> H[HTTP health check]
+    M --> S[Diagnostic script]
+    M --> R[Restart script]
+    IO -->|firing / resolved / action results| N[Slack / Discord]
 ```
 
-- **UI**: http://127.0.0.1:8000  
-- **API docs**: http://127.0.0.1:8000/docs  
+## Features
 
-Optional: copy `.env.example` to `.env` and set:
+- **Alert intake**: Alertmanager webhook receiver, or optional polling of the Alertmanager API.
+- **Service detection**: derives the impacted service from `job`, `service` or `instance` labels.
+- **Runbooks as YAML**: match on `alertname` and/or labels, then run ordered actions: `http` checks, `script`, `restart`.
+- **Runs once per firing**: actions are keyed on the alert fingerprint, so repeated webhooks don't re-run remediation.
+- **Notifications**: firing, resolved and per-action results to Slack and/or Discord webhooks.
+- **Manual copilot**: paste an incident in the UI and get a suggested severity, impact, runbooks and a status-page draft (needs `OPENAI_API_KEY`).
+- **Full local test stack**: Prometheus + Alertmanager + a mock service you can break on purpose.
 
-- `OPENAI_API_KEY` – for manual “Analyze with AI” in the UI.
-- `SLACK_WEBHOOK_URL` – for Slack notifications; `DISCORD_WEBHOOK_URL` – for Discord (one or both).
-- `ALERTMANAGER_URL` – for polling Alertmanager (e.g. `http://localhost:9093`).
+## Quick start
+
+### Full stack with Docker (recommended)
+
+```bash
+docker compose -f docker-compose.test.yml up --build
+```
+
+| Service | URL |
+|---|---|
+| IncidentOps UI | http://localhost:8000 |
+| API docs | http://localhost:8000/docs |
+| Prometheus | http://localhost:9090 |
+| Alertmanager | http://localhost:9093 |
+
+See [Docker test environment](#docker-test-environment) for how to trigger a `ServiceDown` alert end to end.
+
+### Run locally
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env             # optional: Slack/Discord/OpenAI/Alertmanager settings
+export PYTHONPATH=$(pwd)
+uvicorn backend.main:app --reload --port 8000
+```
+
+Send a sample alert:
+
+```bash
+python tests/send_test_webhook.py
+curl -s localhost:8000/api/alerts
+```
+
+### Tests
+
+```bash
+pip install pytest
+PYTHONPATH=$(pwd) pytest -q
+```
+
+### Configuration
+
+All optional, set in `.env`:
+
+| Variable | Purpose |
+|---|---|
+| `SLACK_WEBHOOK_URL` | Slack incoming webhook for notifications |
+| `DISCORD_WEBHOOK_URL` | Discord channel webhook for notifications |
+| `ALERTMANAGER_URL` | Enables polling Alertmanager every minute |
+| `OPENAI_API_KEY` | Enables "Analyze with AI" in the UI |
 
 ---
 
@@ -135,14 +171,13 @@ A full test stack runs Prometheus, Alertmanager, a **mock service**, and the aut
    - **autopilot** (8000): receives webhooks, runs runbooks from `runbooks/` (e.g. `docker-test.yaml`).
 
 3. **Trigger an alert**  
-   Restart mock-service with `FAIL=1` so it returns 503 and sets `mock_up 0`:
+   Recreate the mock service in failure mode, so it returns 503 and sets `mock_up 0`:
 
    ```bash
-   docker compose -f docker-compose.test.yml up -d --force-recreate mock-service
-   docker exec -e FAIL=1 <mock-service-container> ...  # or add a second service with FAIL=1 in compose
+   FAIL=1 docker compose -f docker-compose.test.yml up -d mock-service
    ```
 
-   Or add to `docker-compose.test.yml` a second service that runs the same image with `FAIL=1`. After the rule’s `for` duration, Alertmanager will fire and the autopilot will run the runbook (HTTP check + script).
+   After the rule's `for` duration, Alertmanager fires `ServiceDown` and IncidentOps runs the matching runbook (HTTP check + script). Bring it back with `docker compose -f docker-compose.test.yml up -d mock-service` and you'll get the resolved notification.
 
 4. **Check**  
    - Autopilot: http://localhost:8000  
@@ -194,4 +229,6 @@ See **[docs/INTERNALS.md](docs/INTERNALS.md)** for:
 - **Persistence** – Replace the in-memory alert store in `alert_store.py` with a DB.
 - **Other alert sources** – Add another webhook route, map payload to `AMAlert`, and call `process_webhook_payload` or `process_alert`.
 
-Use and modify as you like.
+## License
+
+MIT. Use and modify as you like.
